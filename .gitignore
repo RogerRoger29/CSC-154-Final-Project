@@ -1,0 +1,27 @@
+# Secrets & local config
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Instance data (database, generated logs, dev mail outbox)
+instance/
+*.sqlite3
+*.db
+
+# TLS material — never commit private keys
+certs/*.pem
+certs/*.key
+certs/*.crt
+certs/*.srl
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
