@@ -42,6 +42,7 @@ def register():
         else:
             pw_hash = auth.hash_password(password)
             db.create_user(username, pw_hash, email, phone)
+            db.audit("register", username=username, ip=_client_ip())
             flash("Account created. You can now log in.", "success")
             return redirect(url_for("main.login"))
     return render_template("register.html")
@@ -54,6 +55,7 @@ def login():
         cfg = current_app.config
         user = db.get_user_by_username(username)
         if user is not None and auth.is_locked(user["locked_until"]):
+            db.audit("login_blocked_locked", username=username, ip=_client_ip())
             flash("Account temporarily locked due to failed attempts. Try again later.", "error")
             return render_template("login.html")
         if user is not None and auth.verify_password(password, user["password_hash"]):
@@ -63,6 +65,7 @@ def login():
             expires_at = auth.expiry_timestamp(cfg["OTP_TTL_SECONDS"])
             db.store_code(user["id"], code_hash, expires_at)
             channel = send_code(user["email"], code, cfg["OTP_TTL_SECONDS"])
+            db.audit("otp_sent", username=username, detail=f"via {channel}", ip=_client_ip())
             session.clear()
             session["pending_user_id"] = user["id"]
             session["pending_username"] = user["username"]
@@ -73,7 +76,9 @@ def login():
             locked = None
             if attempts >= cfg["MAX_LOGIN_ATTEMPTS"]:
                 locked = auth.lock_until(cfg["LOCKOUT_SECONDS"])
+                db.audit("account_locked", username=username, ip=_client_ip())
             db.set_failed_attempts(user["id"], attempts, locked)
+        db.audit("login_failed", username=username, ip=_client_ip())
         flash("Invalid username or password.", "error")
     return render_template("login.html")
 
@@ -92,21 +97,23 @@ def verify():
             session.clear(); flash("No active code. Please log in again.", "error")
             return redirect(url_for("main.login"))
         if auth.is_expired(record["expires_at"]):
-            db.consume_code(record["id"]); session.clear()
+            db.consume_code(record["id"]); db.audit("otp_expired", username=username, ip=_client_ip())
+            session.clear()
             flash("That code has expired. Please log in again to get a new one.", "error")
             return redirect(url_for("main.login"))
         if record["attempts"] >= cfg["MAX_OTP_ATTEMPTS"]:
-            db.consume_code(record["id"]); session.clear()
+            db.consume_code(record["id"]); db.audit("otp_attempts_exceeded", username=username, ip=_client_ip())
+            session.clear()
             flash("Too many incorrect codes. Please log in again.", "error")
             return redirect(url_for("main.login"))
         if auth.verify_code(submitted, record["code_hash"]):
-            db.consume_code(record["id"]); session.clear()
+            db.consume_code(record["id"]); db.audit("login_success", username=username, ip=_client_ip())
+            session.clear()
             session["authenticated"] = True
-            session["user_id"] = pending_id
-            session["username"] = username
+            session["user_id"] = pending_id; session["username"] = username
             flash("Authentication successful. Welcome!", "success")
             return redirect(url_for("main.dashboard"))
-        db.bump_code_attempts(record["id"])
+        db.bump_code_attempts(record["id"]); db.audit("otp_failed", username=username, ip=_client_ip())
         remaining = cfg["MAX_OTP_ATTEMPTS"] - (record["attempts"] + 1)
         flash(f"Incorrect code. Attempts remaining: {remaining}.", "error")
     return render_template("verify.html", username=username)
@@ -117,5 +124,6 @@ def dashboard(): return render_template("dashboard.html", username=session.get("
 
 @bp.route("/logout")
 def logout():
+    if session.get("username"): db.audit("logout", username=session.get("username"), ip=_client_ip())
     session.clear(); flash("You have been logged out.", "success")
     return redirect(url_for("main.login"))

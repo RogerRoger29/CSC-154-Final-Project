@@ -24,6 +24,14 @@ CREATE TABLE IF NOT EXISTS verification_codes (
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (user_id) REFERENCES users (id)
 );
+CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT,
+    event TEXT NOT NULL,
+    detail TEXT,
+    ip TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 """
 
 def get_db() -> sqlite3.Connection:
@@ -76,4 +84,11 @@ def bump_code_attempts(code_id: int) -> None:
 def consume_code(code_id: int) -> None:
     db = get_db()
     db.execute("UPDATE verification_codes SET consumed = 1 WHERE id = ?", (code_id,))
+    db.commit()
+
+def audit(event: str, username: str | None = None, detail: str | None = None,
+          ip: str | None = None) -> None:
+    db = get_db()
+    db.execute("INSERT INTO audit_log (username, event, detail, ip) VALUES (?, ?, ?, ?)",
+               (username, event, detail, ip))
     db.commit()
