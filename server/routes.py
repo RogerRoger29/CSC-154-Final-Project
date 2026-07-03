@@ -1,8 +1,9 @@
 """MFA routes: register, login, verify, and dashboard."""
 import re, sqlite3
 from functools import wraps
-from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 from . import auth, database as db
+from .mailer import send_code
 bp = Blueprint("main", __name__)
 
 def _client_ip() -> str: return request.remote_addr or "unknown"
@@ -16,7 +17,7 @@ def login_required(view):
         return view(*args, **kwargs)
     return wrapped
 
-@bp.route("/")
+@bp.route("/") 
 def index():
     if session.get("authenticated"): return redirect(url_for("main.dashboard"))
     return redirect(url_for("main.login"))
@@ -44,3 +45,28 @@ def register():
             flash("Account created. You can now log in.", "success")
             return redirect(url_for("main.login"))
     return render_template("register.html")
+
+@bp.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        username = (request.form.get("username") or "").strip()
+        password = request.form.get("password") or ""
+        cfg = current_app.config
+        user = db.get_user_by_username(username)
+        if user is not None and auth.verify_password(password, user["password_hash"]):
+            db.set_failed_attempts(user["id"], 0, None)
+            code = auth.generate_code(cfg["OTP_LENGTH"])
+            code_hash = auth.hash_code(code)
+            expires_at = auth.expiry_timestamp(cfg["OTP_TTL_SECONDS"])
+            db.store_code(user["id"], code_hash, expires_at)
+            channel = send_code(user["email"], code, cfg["OTP_TTL_SECONDS"])
+            session.clear()
+            session["pending_user_id"] = user["id"]
+            session["pending_username"] = user["username"]
+            flash(f"A verification code was sent to your email ({channel} mode).", "success")
+            return redirect(url_for("main.verify"))
+        if user is not None:
+            attempts = user["failed_attempts"] + 1
+            db.set_failed_attempts(user["id"], attempts, None)
+        flash("Invalid username or password.", "error")
+    return render_template("login.html")

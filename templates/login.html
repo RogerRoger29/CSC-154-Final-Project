@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Login{% endblock %}
+{% block content %}
+  <h2>Log in: Step 1 of 2</h2>
+  <p class="muted">Enter your username and password.</p>
+  <form method="post" action="{{ url_for('main.login') }}" autocomplete="off">
+    <input type="hidden" name="_csrf_token" value="{{ session.get('_csrf_token', '') }}">
+    <label for="login-username">Username</label>
+    <input type="text" id="login-username" name="username" required autofocus>
+
+    <label for="login-password">Password</label>
+    <input type="password" id="login-password" name="password" required>
+    </label>
+    <button type="submit">Continue</button>
+  </form>
+  <p class="muted">No account? <a href="{{ url_for('main.register') }}">Register</a></p>
+{% endblock %}
