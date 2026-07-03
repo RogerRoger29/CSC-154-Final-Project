@@ -53,6 +53,9 @@ def login():
         password = request.form.get("password") or ""
         cfg = current_app.config
         user = db.get_user_by_username(username)
+        if user is not None and auth.is_locked(user["locked_until"]):
+            flash("Account temporarily locked due to failed attempts. Try again later.", "error")
+            return render_template("login.html")
         if user is not None and auth.verify_password(password, user["password_hash"]):
             db.set_failed_attempts(user["id"], 0, None)
             code = auth.generate_code(cfg["OTP_LENGTH"])
@@ -67,7 +70,10 @@ def login():
             return redirect(url_for("main.verify"))
         if user is not None:
             attempts = user["failed_attempts"] + 1
-            db.set_failed_attempts(user["id"], attempts, None)
+            locked = None
+            if attempts >= cfg["MAX_LOGIN_ATTEMPTS"]:
+                locked = auth.lock_until(cfg["LOCKOUT_SECONDS"])
+            db.set_failed_attempts(user["id"], attempts, locked)
         flash("Invalid username or password.", "error")
     return render_template("login.html")
 

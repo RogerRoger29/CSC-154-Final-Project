@@ -29,3 +29,13 @@ def is_expired(expires_at_iso: str) -> bool:
     except ValueError: return True
     if expires.tzinfo is None: expires = expires.replace(tzinfo=timezone.utc)
     return datetime.now(timezone.utc) >= expires
+
+def lock_until(seconds: int) -> str:
+    return (datetime.now(timezone.utc) + timedelta(seconds=seconds)).isoformat()
+
+def is_locked(locked_until_iso: str | None) -> bool:
+    if not locked_until_iso: return False
+    try: until = datetime.fromisoformat(locked_until_iso)
+    except ValueError: return False
+    if until.tzinfo is None: until = until.replace(tzinfo=timezone.utc)
+    return datetime.now(timezone.utc) < until
