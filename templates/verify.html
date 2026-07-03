@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Verify{% endblock %}
+{% block content %}
+  <h2>Verify: Step 2 of 2</h2>
+  <p class="muted">
+    Hi <strong>{{ username }}</strong>, enter the one-time code we sent to your
+    email. In console mode the code is printed in the server terminal.
+  </p>
+  <form method="post" action="{{ url_for('main.verify') }}" autocomplete="off">
+    <input type="hidden" name="_csrf_token" value="{{ session.get('_csrf_token', '') }}">
+    <label for="verify-code">Verification code</label>
+    <input type="text" id="verify-code" name="code" required inputmode="numeric"
+             pattern="[0-9]*" autofocus class="code-input">
+    </label>
+    <button type="submit">Verify</button>
+  </form>
+  <p class="muted"><a href="{{ url_for('main.login') }}">Cancel and start over</a></p>
+{% endblock %}

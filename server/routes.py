@@ -17,7 +17,7 @@ def login_required(view):
         return view(*args, **kwargs)
     return wrapped
 
-@bp.route("/") 
+@bp.route("/")
 def index():
     if session.get("authenticated"): return redirect(url_for("main.dashboard"))
     return redirect(url_for("main.login"))
@@ -70,3 +70,46 @@ def login():
             db.set_failed_attempts(user["id"], attempts, None)
         flash("Invalid username or password.", "error")
     return render_template("login.html")
+
+@bp.route("/verify", methods=["GET", "POST"])
+def verify():
+    pending_id = session.get("pending_user_id")
+    if not pending_id:
+        flash("Start by logging in with your username and password.", "error")
+        return redirect(url_for("main.login"))
+    username = session.get("pending_username")
+    cfg = current_app.config
+    if request.method == "POST":
+        submitted = (request.form.get("code") or "").strip()
+        record = db.get_active_code(pending_id)
+        if record is None:
+            session.clear(); flash("No active code. Please log in again.", "error")
+            return redirect(url_for("main.login"))
+        if auth.is_expired(record["expires_at"]):
+            db.consume_code(record["id"]); session.clear()
+            flash("That code has expired. Please log in again to get a new one.", "error")
+            return redirect(url_for("main.login"))
+        if record["attempts"] >= cfg["MAX_OTP_ATTEMPTS"]:
+            db.consume_code(record["id"]); session.clear()
+            flash("Too many incorrect codes. Please log in again.", "error")
+            return redirect(url_for("main.login"))
+        if auth.verify_code(submitted, record["code_hash"]):
+            db.consume_code(record["id"]); session.clear()
+            session["authenticated"] = True
+            session["user_id"] = pending_id
+            session["username"] = username
+            flash("Authentication successful. Welcome!", "success")
+            return redirect(url_for("main.dashboard"))
+        db.bump_code_attempts(record["id"])
+        remaining = cfg["MAX_OTP_ATTEMPTS"] - (record["attempts"] + 1)
+        flash(f"Incorrect code. Attempts remaining: {remaining}.", "error")
+    return render_template("verify.html", username=username)
+
+@bp.route("/dashboard")
+@login_required
+def dashboard(): return render_template("dashboard.html", username=session.get("username"))
+
+@bp.route("/logout")
+def logout():
+    session.clear(); flash("You have been logged out.", "success")
+    return redirect(url_for("main.login"))

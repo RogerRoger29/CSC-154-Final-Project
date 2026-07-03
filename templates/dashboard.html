@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+  <h2>✅ Protected resource</h2>
+  <p>
+    You are logged in as <strong>{{ username }}</strong>. This page requires
+    both a correct password and a valid one-time code to access.
+  </p>
+  <form method="post" action="{{ url_for('main.logout') }}">
+    <input type="hidden" name="_csrf_token" value="{{ session.get('_csrf_token', '') }}">
+    <button type="submit">Log out</button>
+  </form>
+{% endblock %}
