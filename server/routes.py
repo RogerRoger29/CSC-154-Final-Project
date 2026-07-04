@@ -71,7 +71,13 @@ def login():
             code_hash = auth.hash_code(code)
             expires_at = auth.expiry_timestamp(cfg["OTP_TTL_SECONDS"])
             db.store_code(user["id"], code_hash, expires_at)
-            channel = send_code(user["email"], code, cfg["OTP_TTL_SECONDS"])
+            try:
+                channel = send_code(user["email"], code, cfg["OTP_TTL_SECONDS"])
+            except Exception:
+                current_app.logger.exception("Failed to deliver code to %s", user["email"])
+                db.audit("otp_delivery_failed", username=username, ip=_client_ip())
+                flash("Could not send the verification code. Check your email address and try again.", "error")
+                return render_template("login.html")
             db.audit("otp_sent", username=username, detail=f"via {channel}", ip=_client_ip())
             session.clear()
             session["pending_user_id"] = user["id"]
