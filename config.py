@@ -28,6 +28,7 @@ class Config:
     MAX_LOGIN_ATTEMPTS = _int("MAX_LOGIN_ATTEMPTS", 5)
     LOCKOUT_SECONDS = _int("LOCKOUT_SECONDS", 300)
     MAX_OTP_ATTEMPTS = _int("MAX_OTP_ATTEMPTS", 5)
+    MAX_CODE_REISSUES = _int("MAX_CODE_REISSUES", 3)
     SMTP_HOST = os.environ.get("SMTP_HOST", "").strip()
     SMTP_PORT = _int("SMTP_PORT", 587)
     SMTP_USE_TLS = os.environ.get("SMTP_USE_TLS", "1") == "1"
@@ -36,3 +37,4 @@ class Config:
     MAIL_FROM = os.environ.get("MAIL_FROM", "CSC154 MFA <no-reply@example.com>")
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
+    SESSION_COOKIE_SECURE = True
