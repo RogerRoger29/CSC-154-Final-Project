@@ -13,7 +13,16 @@ def _int(name: str, default: int) -> int:
 
 class Config:
     DATABASE = str(INSTANCE_DIR / "mfa.sqlite3")
-    SECRET_KEY = os.environ.get("SECRET_KEY") or os.urandom(32).hex()
+    @staticmethod
+    def _load_secret_key() -> str:
+        key = os.environ.get("SECRET_KEY")
+        if key: return key
+        kf = INSTANCE_DIR / "secret_key"
+        if kf.exists(): return kf.read_text().strip()
+        key = os.urandom(32).hex()
+        kf.write_text(key)
+        return key
+    SECRET_KEY = _load_secret_key()
     OTP_LENGTH = _int("OTP_LENGTH", 6)
     OTP_TTL_SECONDS = _int("OTP_TTL_SECONDS", 120)
     MAX_LOGIN_ATTEMPTS = _int("MAX_LOGIN_ATTEMPTS", 5)

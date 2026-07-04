@@ -41,7 +41,14 @@ def register():
             flash("That username is not available.", "error")
         else:
             pw_hash = auth.hash_password(password)
-            db.create_user(username, pw_hash, email, phone)
+            try:
+                db.create_user(username, pw_hash, email, phone)
+            except sqlite3.IntegrityError:
+                flash("That username is not available.", "error")
+                return render_template("register.html")
+            except sqlite3.Error:
+                flash("Something went wrong. Please try again.", "error")
+                return render_template("register.html")
             db.audit("register", username=username, ip=_client_ip())
             flash("Account created. You can now log in.", "success")
             return redirect(url_for("main.login"))
