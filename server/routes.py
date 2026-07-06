@@ -73,6 +73,13 @@ def login():
         password = request.form.get("password") or ""
         cfg = current_app.config
         user = db.get_user_by_username(username)
+
+        if user is not None and auth.is_locked(user["locked_until"]):
+            db.audit("login_blocked_locked", username=username, ip=_client_ip())
+            flash("Account temporarily locked due to failed attempts. "
+                  "Try again later.", "error")
+            return render_template("login.html")
+
         if user is not None and auth.verify_password(password, user["password_hash"]):
             reissues = session.get("code_reissues", 0)
             if reissues >= cfg.get("MAX_CODE_REISSUES", 3):
